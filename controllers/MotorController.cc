@@ -15,9 +15,9 @@ void MotorController::getMotors(const drogon::HttpRequestPtr& req,
         "engineweight_kg, oilcapacity_l, emissionstandard "
         "FROM engine;",
         // callback direkt per move in das erste Lambda übergeben
+                // callback direkt per move in das erste Lambda übergeben
         [callback = std::move(callback)](const drogon::orm::Result& result) {
-            Json::Value jsonRet;
-            jsonRet["status"] = "success";
+            // KEIN jsonRet mehr nutzen, sondern direkt das Array deklarieren
             Json::Value data(Json::arrayValue);
 
             for (const auto& row : result) {
@@ -50,11 +50,53 @@ void MotorController::getMotors(const drogon::HttpRequestPtr& req,
                 data.append(motor);
             }
 
-            jsonRet["data"] = data;
-            auto resp = drogon::HttpResponse::newHttpJsonResponse(jsonRet);
-            callback(resp); // Direktaufruf ohne Dereferenzierung
+            // Sende das Array direkt als Antwort an Angular
+            auto resp = drogon::HttpResponse::newHttpJsonResponse(data);
+            callback(resp); 
         },
+
         // Für den Fehlerfall erstellen wir einfach eine Kopie des Callbacks vor dem Move
+        [callback](const drogon::orm::DrogonDbException& e) {
+            Json::Value jsonRet;
+            jsonRet["status"]  = "error";
+            jsonRet["message"] = e.base().what();
+            auto resp = drogon::HttpResponse::newHttpJsonResponse(jsonRet);
+            resp->setStatusCode(drogon::k500InternalServerError);
+            callback(resp);
+        }
+    );
+}
+
+void MotorController::getAllEngines(const drogon::HttpRequestPtr& req,
+                                   std::function<void(const drogon::HttpResponsePtr&)>&& callback)
+{
+    auto dbClient = drogon::app().getDbClient("default");
+
+dbClient->execSqlAsync(
+    "SELECT enginecode, displayname, firstbuildyear, lastbuildyear, "
+    "horsepower, torque_nm, displacement_ccm, cylinders, "
+    "fueltype, aspiration FROM engine;",
+    [callback = std::move(callback)](const drogon::orm::Result& result) {
+            Json::Value data(Json::arrayValue);
+
+            for (const auto& row : result) {
+                Json::Value motor;
+                motor["enginecode"]  = row["enginecode"].as<std::string>();
+                motor["displayname"] = row["displayname"].as<std::string>();
+                motor["firstbuildyear"] = row["firstbuildyear"].isNull() ? Json::Value() : row["firstbuildyear"].as<int>();
+                motor["lastbuildyear"]  = row["lastbuildyear"].isNull()  ? Json::Value() : row["lastbuildyear"].as<int>();
+                motor["horsepower"]      = row["horsepower"].isNull()      ? Json::Value() : row["horsepower"].as<int>();
+                motor["torque_nm"]      = row["torque_nm"].isNull()      ? Json::Value() : row["torque_nm"].as<int>();
+                motor["displacement_ccm"] = row["displacement_ccm"].isNull() ? Json::Value() : row["displacement_ccm"].as<int>();
+                motor["cylinders"]       = row["cylinders"].isNull()       ? Json::Value() : row["cylinders"].as<int>();
+                motor["fueltype"]       = row["fueltype"].isNull()       ? Json::Value() : row["fueltype"].as<std::string>();
+                motor["aspiration"]      = row["aspiration"].isNull()      ? Json::Value() : row["aspiration"].as<std::string>();
+                data.append(motor);
+            }
+
+            auto resp = drogon::HttpResponse::newHttpJsonResponse(data);
+            callback(resp); 
+        },
         [callback](const drogon::orm::DrogonDbException& e) {
             Json::Value jsonRet;
             jsonRet["status"]  = "error";

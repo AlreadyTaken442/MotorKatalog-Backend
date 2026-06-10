@@ -1,0 +1,16 @@
+{
+    "db_clients": [{
+        "rdbms":     "postgresql",
+        "host":      "127.0.0.1",
+        "port":      5432,
+        "dbname":    "motorkatalog",
+        "user":      "postgres",
+        "passwd":    "",
+        "connection_number": 5,
+        "name":      "default"
+    }],
+    "listeners": [{
+        "address": "0.0.0.0",
+        "port":    8080
+    }]
+}

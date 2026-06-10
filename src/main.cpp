@@ -1,5 +1,7 @@
-#include <iostream>
+#include <drogon/drogon.h>
 
-int main(int, char**){
-    std::cout << "Hello, from MotorKatalog-Backend!\n";
+int main() {
+    drogon::app()
+        .loadConfigFile("config.json")  // DB-Credentials, Port etc.
+        .run();
 }
